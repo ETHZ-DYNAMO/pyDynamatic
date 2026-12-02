@@ -159,3 +159,55 @@ def exec_translate_llvm_to_std(paths: Paths, kernel_name: str, llvm_ir: Path):
     """)
 
     return cf_mlir
+
+
+def transform_cf(paths: Paths, kernel_name: str, cf_mlir: Path):
+    """Runs the cf-level transformations on 'cf_mlir'.
+
+    Each step writes its own .mlir file in 'paths.comp_dir'.
+    Returns the location of the last .mlir file.
+    """
+
+    c_source = paths.src_dir / f"{kernel_name}.c"
+    transformed_mlir = paths.comp_dir / "cf_transformed.mlir"
+    consumed_markers_mlir = paths.comp_dir / "cf_consumed_pragmarkers.mlir"
+    marked_mlir = paths.comp_dir / "cf_transformed_mem_interface_marked.mlir"
+
+    # - With --drop-unlisted-functions, dynamatic-opt removes
+    #   each function that is not listed in 'function-names'.
+    # - With --arith-reduce-strength,
+    #   dynamatic-opt replaces a multiplication with a chain of adders,
+    #   if the chain has at most 'max-adder-depth-mul' adders.
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{cf_mlir}"
+        --allow-unregistered-dialect
+        --drop-unlisted-functions="function-names={kernel_name}"
+        --func-set-arg-names="source={c_source}"
+        --flatten-memref-row-major
+        --canonicalize
+        --arith-reduce-strength="max-adder-depth-mul=3"
+        --push-constants
+        --sort-blocks-rpo
+        -o "{transformed_mlir}"
+    """)
+
+    # - Move the attributes of each marker operation
+    #   onto the operation that produces the input of the marker operation.
+    # - Then remove each marker operation.
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{transformed_mlir}"
+        --allow-unregistered-dialect
+        --consume-producer-output-attr-marker
+        -o "{consumed_markers_mlir}"
+    """)
+
+    # - Mark each memory access with the memory interface
+    #   that the memory access connects to.
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{consumed_markers_mlir}"
+        --mark-memory-interfaces
+        --sort-blocks-rpo
+        -o "{marked_mlir}"
+    """)
+
+    return marked_mlir
