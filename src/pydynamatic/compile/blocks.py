@@ -33,3 +33,108 @@ def exec_source_rewriter(paths: Paths, c_file: Path):
         -I "{paths.src_dir}"
         -I "{paths.clang_headers_dir}"
     """)
+
+
+def compile_c_to_llvm_ir(paths: Paths, c_file: Path):
+    """Compiles 'c_file' to LLVM IR,
+    and prepares the LLVM IR for translation to MLIR.
+
+    Each step writes its own .ll file in 'paths.comp_dir'.
+    Returns the location of the last .ll file.
+    """
+
+    clang_ll = paths.comp_dir / "clang.ll"
+    optimized_ll = paths.comp_dir / "clang.opt.ll"
+    partitioned_ll = paths.comp_dir / "clang.opt.part.ll"
+    dependency_ll = paths.comp_dir / "clang.opt.part.dep.ll"
+    canonicalized_ll = paths.comp_dir / "clang.opt.part.dep.canon.ll"
+
+    # - With -ffp-contract=off, clang does not create
+    #   fused multiply-add instructions.
+    exec_cmd(f"""
+        "{paths.clang}" -O0 -funroll-loops -S -emit-llvm "{c_file}"
+        -I "{paths.include_dir}"
+        -I "{paths.src_dir}"
+        -I "{paths.clang_headers_dir}"
+        -Werror=uninitialized
+        -Werror=shadow
+        -fplugin="{paths.dyn_pragmas_plugin}"
+        -Xclang
+        -ffp-contract=off
+        -o "{clang_ll}"
+    """)
+
+    # - clang marks each function with optnone and noinline.
+    # - With optnone and noinline on a function,
+    #   the passes below do not change the function.
+    # - We use sed to remove optnone and noinline.
+    exec_cmd(f'sed -i "s/optnone//g" "{clang_ll}"')
+    exec_cmd(f'sed -i "s/noinline//g" "{clang_ll}"')
+
+    # - We use sed to remove the 'target datalayout' line
+    #   and the 'target triple' line.
+    # - The translation to MLIR does not accept these two lines.
+    exec_cmd(f'sed -i "s/^target datalayout = .*$//g" "{clang_ll}"')
+    exec_cmd(f'sed -i "s/^target triple = .*$//g" "{clang_ll}"')
+
+    # - Standard LLVM optimizations.
+    passes = ",".join([
+        "inline",
+        "mem2reg",
+        "consthoist",
+        "instcombine<max-iterations=1000>",
+        "gvn",
+        "function(loop-mssa(licm<no-allowspeculation>))",
+        "function(loop(loop-idiom,indvars,loop-deletion))",
+        "simplifycfg",
+        "loop-rotate",
+        "simplifycfg",
+        "sink",
+        "lower-switch",
+        "simplifycfg",
+        "instsimplify",
+        "simplifycfg",
+        "adce",
+    ])
+
+    exec_cmd(f"""
+        "{paths.opt}" -S
+        -passes="{passes}"
+        "{clang_ll}"
+        -o "{optimized_ll}"
+    """)
+
+    # - Split arrays into separate memories,
+    #   where the array partition pragma requests the split.
+    exec_cmd(f"""
+        "{paths.opt}" -S
+        -load-pass-plugin "{paths.array_partition_plugin}"
+        -passes="array-partition"
+        -polly-process-unprofitable
+        "{optimized_ll}"
+        -o "{partitioned_ll}"
+    """)
+
+    # - Mark which memory operations depend on each other.
+    # - Without -polly-process-unprofitable,
+    #   polly ignores certain small loops.
+    exec_cmd(f"""
+        "{paths.opt}" -S
+        -load-pass-plugin "{paths.mem_dep_analysis_plugin}"
+        -passes="mem-dep-analysis"
+        -polly-process-unprofitable
+        "{partitioned_ll}"
+        -o "{dependency_ll}"
+    """)
+
+    # - Collapse each chain of GEPs that computes a memory address
+    #   into a single GEP.
+    exec_cmd(f"""
+        "{paths.opt}" -S
+        -load-pass-plugin "{paths.canonicalize_geps_plugin}"
+        -passes="canonicalize-geps"
+        "{dependency_ll}"
+        -o "{canonicalized_ll}"
+    """)
+
+    return canonicalized_ll
