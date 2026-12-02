@@ -211,3 +211,22 @@ def transform_cf(paths: Paths, kernel_name: str, cf_mlir: Path):
     """)
 
     return marked_mlir
+
+
+def lower_cf_to_handshake(paths: Paths, cf_mlir: Path):
+    """Lowers the cf-level MLIR in 'cf_mlir' to handshake level,
+    written to handshake.mlir in 'paths.comp_dir'.
+
+    Returns the location of handshake.mlir.
+    """
+
+    handshake_mlir = paths.comp_dir / "handshake.mlir"
+
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{cf_mlir}"
+        --func-maximize-ssa
+        --lower-cf-to-handshake
+        -o "{handshake_mlir}"
+    """)
+
+    return handshake_mlir
