@@ -230,3 +230,26 @@ def lower_cf_to_handshake(paths: Paths, cf_mlir: Path):
     """)
 
     return handshake_mlir
+
+
+def transform_handshake(paths: Paths, handshake_mlir: Path):
+    """Runs the handshake-level transformations on 'handshake_mlir',
+    written to handshake_transformed.mlir in 'paths.comp_dir'.
+
+    Returns the location of handshake_transformed.mlir.
+    """
+
+    transformed_mlir = paths.comp_dir / "handshake_transformed.mlir"
+
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{handshake_mlir}"
+        --handshake-deactivate-mem-dependencies
+        --handshake-replace-memory-interfaces
+        --handshake-remove-unused-memrefs
+        --handshake-optimize-bitwidths
+        --handshake-materialize
+        --handshake-infer-basic-blocks
+        -o "{transformed_mlir}"
+    """)
+
+    return transformed_mlir
