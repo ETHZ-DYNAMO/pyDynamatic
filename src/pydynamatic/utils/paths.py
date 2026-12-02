@@ -36,3 +36,69 @@ class Paths:
                     f"'Paths.{field.name}' must be an absolute path, "
                     f"but 'Paths.{field.name}' is '{value}'."
                 )
+
+    # - With @property, we write 'paths.clang' and not 'paths.clang()'.
+
+    # Executables
+
+    @property
+    def source_rewriter(self):
+        return self.dynamatic_dir / "bin" / "source-rewriter"
+
+    @property
+    def clang(self):
+        return self.dynamatic_dir / "bin" / "clang"
+
+    @property
+    def opt(self):
+        return self.dynamatic_dir / "bin" / "opt"
+
+    @property
+    def translate_llvm_to_std(self):
+        return self.dynamatic_dir / "build" / "bin" / "translate-llvm-to-std"
+
+    @property
+    def dynamatic_opt(self):
+        return self.dynamatic_dir / "bin" / "dynamatic-opt"
+
+    @property
+    def export_dot(self):
+        return self.dynamatic_dir / "bin" / "export-dot"
+
+    @property
+    def export_cfg(self):
+        return self.dynamatic_dir / "bin" / "export-cfg"
+
+    # Plugins
+
+    @property
+    def dyn_pragmas_plugin(self):
+        return self.dynamatic_dir / "build" / "lib" / "DynPragmasPlugin.so"
+
+    @property
+    def array_partition_plugin(self):
+        return self.dynamatic_dir / "build" / "lib" / "ArrayPartition.so"
+
+    @property
+    def mem_dep_analysis_plugin(self):
+        return self.dynamatic_dir / "build" / "lib" / "MemDepAnalysis.so"
+
+    @property
+    def canonicalize_geps_plugin(self):
+        return self.dynamatic_dir / "build" / "lib" / "CanonicalizeGEPs.so"
+
+    # Include folders
+
+    @property
+    def include_dir(self):
+        return self.dynamatic_dir / "include"
+
+    @property
+    def clang_headers_dir(self):
+        return self.dynamatic_dir / "build" / "include" / "clang_headers"
+
+    # Timing models
+
+    @property
+    def components_json(self):
+        return self.dynamatic_dir / "data" / "components.json"
