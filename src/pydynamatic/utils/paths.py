@@ -102,3 +102,21 @@ class Paths:
     @property
     def components_json(self):
         return self.dynamatic_dir / "data" / "components.json"
+
+    # Output folders
+
+    @property
+    def comp_dir(self):
+        return self.output_dir / "comp"
+
+    @property
+    def hdl_dir(self):
+        return self.output_dir / "hdl"
+
+    @property
+    def sim_dir(self):
+        return self.output_dir / "sim"
+
+    @property
+    def synth_dir(self):
+        return self.output_dir / "synth"
