@@ -138,3 +138,24 @@ def compile_c_to_llvm_ir(paths: Paths, c_file: Path):
     """)
 
     return canonicalized_ll
+
+
+def exec_translate_llvm_to_std(paths: Paths, kernel_name: str, llvm_ir: Path):
+    """Translates the kernel's function in 'llvm_ir' to MLIR,
+    written to cf.mlir in 'paths.comp_dir'.
+
+    Returns the location of cf.mlir.
+    """
+
+    c_source = paths.src_dir / f"{kernel_name}.c"
+    cf_mlir = paths.comp_dir / "cf.mlir"
+
+    exec_cmd(f"""
+        "{paths.translate_llvm_to_std}" "{llvm_ir}"
+        -function-name "{kernel_name}"
+        -csource "{c_source}"
+        -dynamatic-path "{paths.dynamatic_dir}"
+        -o "{cf_mlir}"
+    """)
+
+    return cf_mlir
