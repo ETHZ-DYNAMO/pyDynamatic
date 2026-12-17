@@ -363,3 +363,21 @@ def export_cfg_dot(paths: Paths, kernel_name: str, cf_mlir: Path):
     exec_cmd(f'"{paths.export_cfg}" "{cf_mlir}"', stdout_file=cfg_dot)
 
     exec_cmd(f'dot -Tpng "{cfg_dot}" -o "{cfg_png}"')
+
+
+def lower_handshake_to_hw(paths: Paths, handshake_mlir: Path):
+    """Lowers the handshake-level MLIR in 'handshake_mlir' to HW level,
+    written to hw.mlir in 'paths.comp_dir'.
+
+    Returns the location of hw.mlir.
+    """
+
+    hw_mlir = paths.comp_dir / "hw.mlir"
+
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{handshake_mlir}"
+        --lower-handshake-to-hw="instrument-ii=0"
+        -o "{hw_mlir}"
+    """)
+
+    return hw_mlir
