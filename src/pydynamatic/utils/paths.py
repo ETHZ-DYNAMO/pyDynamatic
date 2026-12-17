@@ -50,6 +50,10 @@ class Paths:
         return self.dynamatic_dir / "bin" / "clang"
 
     @property
+    def clangxx(self):
+        return self.dynamatic_dir / "bin" / "clang++"
+
+    @property
     def opt(self):
         return self.dynamatic_dir / "bin" / "opt"
 
@@ -60,6 +64,10 @@ class Paths:
     @property
     def dynamatic_opt(self):
         return self.dynamatic_dir / "bin" / "dynamatic-opt"
+
+    @property
+    def frequency_profiler(self):
+        return self.dynamatic_dir / "bin" / "exp-frequency-profiler"
 
     @property
     def export_dot(self):
@@ -102,6 +110,16 @@ class Paths:
     @property
     def components_json(self):
         return self.dynamatic_dir / "data" / "components.json"
+
+    @property
+    def spec_timing_json(self):
+        return self.dynamatic_dir / "data" / "spec-timing.json"
+
+    # BLIF files
+
+    @property
+    def aig_dir(self):
+        return self.dynamatic_dir / "data" / "aig"
 
     # Output folders
 
