@@ -126,3 +126,28 @@ def write_synthesis_script(paths: Paths, kernel_name: str, period_xdc: Path):
     synthesize_tcl.write_text(script)
 
     return synthesize_tcl
+
+
+def exec_vivado(paths: Paths, synthesize_tcl: Path):
+    """Runs Vivado with the Tcl script at 'synthesize_tcl'.
+
+    - 'synthesize_tcl' is the location of the Tcl script.
+    - 'write_synthesis_script' creates the Tcl script,
+      and returns the location of the Tcl script.
+    - The vivado executable must be on PATH.
+    - The output of Vivado is written to report.txt in 'paths.synth_dir'.
+
+    Returns the location of report.txt.
+    """
+
+    report_txt = paths.synth_dir / "report.txt"
+
+    # - Vivado writes log files to the working directory,
+    #   so Vivado runs in 'paths.synth_dir'.
+    exec_cmd(
+        f'vivado -mode tcl -source "{synthesize_tcl}"',
+        stdout_file=report_txt,
+        working_dir=paths.synth_dir,
+    )
+
+    return report_txt
