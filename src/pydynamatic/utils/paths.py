@@ -77,6 +77,10 @@ class Paths:
     def export_cfg(self):
         return self.dynamatic_dir / "bin" / "export-cfg"
 
+    @property
+    def export_rtl(self):
+        return self.dynamatic_dir / "bin" / "export-rtl"
+
     # Plugins
 
     @property
@@ -104,6 +108,12 @@ class Paths:
     @property
     def clang_headers_dir(self):
         return self.dynamatic_dir / "build" / "include" / "clang_headers"
+
+    # Data folder
+
+    @property
+    def data_dir(self):
+        return self.dynamatic_dir / "data"
 
     # Timing models
 
