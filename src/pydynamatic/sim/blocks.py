@@ -50,3 +50,38 @@ def copy_modelsim_ini(paths: Paths):
     """
 
     exec_cmd(f'cp "{paths.modelsim_ini}" "{paths.sim_hls_verify_dir}"')
+
+
+def generate_sim_inputs(paths: Paths, kernel_name: str):
+    """Runs the kernel as C code, to produce the inputs
+    and the expected outputs of the simulation.
+
+    - We build an executable from <kernel_name>.c in 'paths.src_dir',
+      and we run the executable.
+    - The executable runs the main function of <kernel_name>.c.
+    - For each call to the kernel, the executable writes
+      the arguments of the call to 'paths.sim_input_vectors_dir'.
+    - For each call to the kernel, the executable writes
+      the results of the call to 'paths.sim_c_out_dir'.
+    """
+
+    c_source = paths.src_dir / f"{kernel_name}.c"
+    io_gen_executable = paths.sim_c_src_dir / f"{kernel_name}-io-gen"
+
+    # - With -D HLS_VERIFICATION, the main function of <kernel_name>.c
+    #   writes the arguments and the results of each call to the kernel
+    #   to files.
+    # - With -DHLS_VERIFICATION_PATH, the files are written
+    #   inside 'paths.sim_dir'.
+    # - The code that writes the files is C++,
+    #   so we compile <kernel_name>.c with clang++.
+    exec_cmd(f"""
+        "{paths.clangxx}" "{c_source}"
+        -D HLS_VERIFICATION
+        -DHLS_VERIFICATION_PATH="{paths.sim_dir}"
+        -I "{paths.include_dir}"
+        -Wno-deprecated
+        -o "{io_gen_executable}"
+    """)
+
+    exec_cmd(f'"{io_gen_executable}"')
