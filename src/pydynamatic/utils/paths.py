@@ -81,6 +81,10 @@ class Paths:
     def export_rtl(self):
         return self.dynamatic_dir / "bin" / "export-rtl"
 
+    @property
+    def hls_verifier(self):
+        return self.dynamatic_dir / "bin" / "hls-verifier"
+
     # Plugins
 
     @property
@@ -130,6 +134,20 @@ class Paths:
     @property
     def aig_dir(self):
         return self.dynamatic_dir / "data" / "aig"
+
+    # Simulation resources
+
+    @property
+    def hls_verifier_resources_dir(self):
+        return self.dynamatic_dir / "tools" / "hls-verifier" / "resources"
+
+    @property
+    def vhdl_testbench_templates_dir(self):
+        return self.hls_verifier_resources_dir / "templates_vhdl"
+
+    @property
+    def modelsim_ini(self):
+        return self.hls_verifier_resources_dir / "modelsim.ini"
 
     # Output folders
 
