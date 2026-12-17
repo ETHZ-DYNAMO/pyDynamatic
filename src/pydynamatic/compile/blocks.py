@@ -303,3 +303,24 @@ def place_buffers_on_merges(
     """)
 
     return buffered_mlir
+
+
+def make_handshake_export(paths: Paths, handshake_mlir: Path):
+    """Runs the passes that follow buffer placement on 'handshake_mlir',
+    written to handshake_export.mlir in 'paths.comp_dir'.
+
+    Returns the location of handshake_export.mlir.
+    """
+
+    export_mlir = paths.comp_dir / "handshake_export.mlir"
+
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{handshake_mlir}"
+        --handshake-spec-post-buffer
+        --handshake-materialize
+        --handshake-canonicalize
+        --handshake-hoist-ext-instances
+        -o "{export_mlir}"
+    """)
+
+    return export_mlir
