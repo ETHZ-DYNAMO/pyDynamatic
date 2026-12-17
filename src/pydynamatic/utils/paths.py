@@ -149,6 +149,12 @@ class Paths:
     def modelsim_ini(self):
         return self.hls_verifier_resources_dir / "modelsim.ini"
 
+    # Synthesis resources
+
+    @property
+    def synth_resources_dir(self):
+        return self.dynamatic_dir / "tools" / "backend" / "synth-resources"
+
     # Output folders
 
     @property
@@ -192,3 +198,9 @@ class Paths:
     @property
     def sim_hls_verify_dir(self):
         return self.sim_dir / "HLS_VERIFY"
+
+    # Synthesis subfolders
+
+    @property
+    def synth_hdl_dir(self):
+        return self.synth_dir / "hdl"
