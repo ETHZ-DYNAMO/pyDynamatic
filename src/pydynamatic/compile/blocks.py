@@ -347,3 +347,19 @@ def export_handshake_dot(paths: Paths, kernel_name: str, handshake_mlir: Path):
     )
 
     exec_cmd(f'dot -Tpng "{handshake_dot}" -o "{handshake_png}"')
+
+
+def export_cfg_dot(paths: Paths, kernel_name: str, cf_mlir: Path):
+    """Exports the control flow graph in 'cf_mlir' as a DOT graph,
+    written to <kernel_name>_CFG.dot in 'paths.comp_dir'.
+    Renders the DOT graph as <kernel_name>_CFG.png in 'paths.comp_dir'.
+    """
+
+    cfg_dot = paths.comp_dir / f"{kernel_name}_CFG.dot"
+    cfg_png = paths.comp_dir / f"{kernel_name}_CFG.png"
+
+    # - export-cfg prints the DOT graph to the standard output.
+    # - With 'stdout_file', we direct the DOT graph to 'cfg_dot'.
+    exec_cmd(f'"{paths.export_cfg}" "{cf_mlir}"', stdout_file=cfg_dot)
+
+    exec_cmd(f'dot -Tpng "{cfg_dot}" -o "{cfg_png}"')
