@@ -324,3 +324,26 @@ def make_handshake_export(paths: Paths, handshake_mlir: Path):
     """)
 
     return export_mlir
+
+
+def export_handshake_dot(paths: Paths, kernel_name: str, handshake_mlir: Path):
+    """Exports the circuit in 'handshake_mlir' as a DOT graph,
+    written to <kernel_name>.dot in 'paths.comp_dir'.
+    Renders the DOT graph as <kernel_name>.png in 'paths.comp_dir'.
+    """
+
+    handshake_dot = paths.comp_dir / f"{kernel_name}.dot"
+    handshake_png = paths.comp_dir / f"{kernel_name}.png"
+
+    # - export-dot prints the DOT graph to the standard output.
+    # - With 'stdout_file', we direct the DOT graph to 'handshake_dot'.
+    exec_cmd(
+        f"""
+            "{paths.export_dot}" "{handshake_mlir}"
+            --edge-style=spline
+            --label-type=uname
+        """,
+        stdout_file=handshake_dot,
+    )
+
+    exec_cmd(f'dot -Tpng "{handshake_dot}" -o "{handshake_png}"')
