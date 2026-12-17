@@ -166,3 +166,29 @@ class Paths:
     @property
     def synth_dir(self):
         return self.output_dir / "synth"
+
+    # Simulation subfolders
+
+    @property
+    def sim_c_src_dir(self):
+        return self.sim_dir / "C_SRC"
+
+    @property
+    def sim_c_out_dir(self):
+        return self.sim_dir / "C_OUT"
+
+    @property
+    def sim_hdl_src_dir(self):
+        return self.sim_dir / "HDL_SRC"
+
+    @property
+    def sim_hdl_out_dir(self):
+        return self.sim_dir / "HDL_OUT"
+
+    @property
+    def sim_input_vectors_dir(self):
+        return self.sim_dir / "INPUT_VECTORS"
+
+    @property
+    def sim_hls_verify_dir(self):
+        return self.sim_dir / "HLS_VERIFY"
