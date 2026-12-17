@@ -1,3 +1,4 @@
+from enum import Enum
 from pathlib import Path
 
 from pydynamatic.utils.exec_cmd import exec_cmd
@@ -253,3 +254,52 @@ def transform_handshake(paths: Paths, handshake_mlir: Path):
     """)
 
     return transformed_mlir
+
+
+# - We write a value of 'FpUnitsGenerator' after "impl="
+#   in --handshake-set-unit-impl-attr.
+#   e.g. the value of FpUnitsGenerator.FLOPOCO is "flopoco",
+#   and we write: impl=flopoco
+class FpUnitsGenerator(Enum):
+    FLOPOCO = "flopoco"
+    VIVADO = "vivado"
+
+
+def place_buffers_on_merges(
+    paths: Paths,
+    handshake_mlir: Path,
+    clock_period: float,
+    fp_units_generator: FpUnitsGenerator,
+):
+    """Places buffers after each merge in 'handshake_mlir',
+    written to handshake_buffered.mlir in 'paths.comp_dir'.
+
+    - on-merges is a naive buffering strategy.
+    - A circuit that is buffered with on-merges has poor performance.
+    - The other buffering algorithms produce circuits of superior quality.
+    - The other buffering algorithms use MILP solvers,
+      and so require a Gurobi license to use the Gurobi solver.
+    - The other buffering algorithms can take much longer
+      to produce a result.
+
+    Returns the location of handshake_buffered.mlir.
+    """
+
+    buffered_mlir = paths.comp_dir / "handshake_buffered.mlir"
+
+    unit_impl_attr = f"target-period={clock_period:.3f}"
+    unit_impl_attr += f" timing-models={paths.components_json}"
+    unit_impl_attr += f" impl={fp_units_generator.value}"
+
+    place_buffers = "algorithm=on-merges"
+    place_buffers += f" timing-models={paths.components_json}"
+
+    exec_cmd(f"""
+        "{paths.dynamatic_opt}" "{handshake_mlir}"
+        --handshake-set-unit-impl-attr="{unit_impl_attr}"
+        --handshake-set-buffering-properties="version=fpga20"
+        --handshake-place-buffers="{place_buffers}"
+        -o "{buffered_mlir}"
+    """)
+
+    return buffered_mlir
