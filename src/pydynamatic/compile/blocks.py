@@ -428,3 +428,87 @@ def profile_cf(paths: Paths, kernel_name: str, cf_mlir: Path):
     )
 
     return frequencies_csv
+
+
+# - We write a value of 'MilpAlgorithm' after "algorithm="
+#   in --handshake-place-buffers.
+#   e.g. the value of MilpAlgorithm.FPGA20 is "fpga20",
+#   and we write: algorithm=fpga20
+class MilpAlgorithm(Enum):
+    FPGA20 = "fpga20"
+    FPL22 = "fpl22"
+    MAPBUF = "mapbuf"
+
+
+# - We write a value of 'MilpSolver' after "solver="
+#   in --handshake-place-buffers.
+#   e.g. the value of MilpSolver.GUROBI is "gurobi",
+#   and we write: solver=gurobi
+class MilpSolver(Enum):
+    GUROBI = "gurobi"
+    CBC = "cbc"
+
+
+def place_buffers_with_milp(
+    paths: Paths,
+    handshake_mlir: Path,
+    frequencies_csv: Path,
+    algorithm: MilpAlgorithm,
+    solver: MilpSolver,
+    timeout: int,
+    clock_period: float,
+    fp_units_generator: FpUnitsGenerator,
+):
+    """Places buffers in 'handshake_mlir' by solving MILPs,
+    written to handshake_buffered.mlir in 'paths.comp_dir'.
+
+    - 'algorithm' is the buffer placement algorithm.
+    - 'solver' is the MILP solver.
+    - With MilpSolver.GUROBI, a Gurobi license is required.
+    - 'timeout' is the time limit for the solver on each MILP, in seconds.
+    - 'frequencies_csv' is the location of the file
+      that 'profile_cf' returns.
+
+    Returns the location of handshake_buffered.mlir.
+    """
+
+    buffered_mlir = paths.comp_dir / "handshake_buffered.mlir"
+
+    unit_impl_attr = f"target-period={clock_period:.3f}"
+    unit_impl_attr += f" timing-models={paths.components_json}"
+    unit_impl_attr += f" impl={fp_units_generator.value}"
+
+    # - With dump-milp-models, dynamatic-opt writes each MILP model
+    #   to a file in the working directory.
+    # - Only "mapbuf" reads blif-files, lut-delay, lut-size
+    #   and acyclic-type.
+    # - 'algorithm.value' is the value of 'algorithm', e.g. "fpga20".
+    # - 'solver.value' is the value of 'solver', e.g. "gurobi".
+    place_buffers = f"algorithm={algorithm.value}"
+    place_buffers += f" solver={solver.value}"
+    place_buffers += f" frequencies={frequencies_csv}"
+    place_buffers += f" timing-models={paths.components_json}"
+    place_buffers += f" spec-timing-models={paths.spec_timing_json}"
+    place_buffers += f" target-period={clock_period:.3f}"
+    place_buffers += f" timeout={timeout}"
+    place_buffers += " dump-milp-models"
+    place_buffers += f" blif-files={paths.aig_dir}"
+    place_buffers += " lut-delay=0.55"
+    place_buffers += " lut-size=6"
+    place_buffers += " acyclic-type"
+
+    # - With 'working_dir', dynamatic-opt writes the MILP model files
+    #   to 'paths.comp_dir'.
+    exec_cmd(
+        f"""
+            "{paths.dynamatic_opt}" "{handshake_mlir}"
+            --handshake-set-unit-impl-attr="{unit_impl_attr}"
+            --handshake-set-buffering-properties="version=fpga20"
+            --handshake-place-buffers="{place_buffers}"
+            --handshake-size-select-depth
+            -o "{buffered_mlir}"
+        """,
+        working_dir=paths.comp_dir,
+    )
+
+    return buffered_mlir
