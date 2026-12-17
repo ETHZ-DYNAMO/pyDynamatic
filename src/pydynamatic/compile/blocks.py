@@ -381,3 +381,50 @@ def lower_handshake_to_hw(paths: Paths, handshake_mlir: Path):
     """)
 
     return hw_mlir
+
+
+def profile_cf(paths: Paths, kernel_name: str, cf_mlir: Path):
+    """Profiles the kernel in 'cf_mlir'.
+
+    - The kernel is run with the arguments that the main function
+      of <kernel_name>.c passes to the kernel.
+    - During the run, each transition from one basic block
+      to another basic block is counted.
+    - The counts are written to frequencies.csv in 'paths.comp_dir'.
+
+    Returns the location of frequencies.csv.
+    """
+
+    c_source = paths.src_dir / f"{kernel_name}.c"
+    profiler_executable = paths.comp_dir / f"{kernel_name}-profile"
+    profiler_inputs = paths.comp_dir / "profiler-inputs.txt"
+    frequencies_csv = paths.comp_dir / "frequencies.csv"
+
+    # - With -D PRINT_PROFILING_INFO, the main function of <kernel_name>.c
+    #   prints each argument of the kernel before the call to the kernel.
+    # - The code that prints the arguments is C++,
+    #   so we compile <kernel_name>.c with clang++.
+    exec_cmd(f"""
+        "{paths.clangxx}" "{c_source}"
+        -D PRINT_PROFILING_INFO
+        -I "{paths.include_dir}"
+        -Wno-deprecated
+        -o "{profiler_executable}"
+    """)
+
+    # - With 'stdout_file', we direct the printed arguments
+    #   to 'profiler_inputs'.
+    exec_cmd(f'"{profiler_executable}"', stdout_file=profiler_inputs)
+
+    # - exp-frequency-profiler prints the counts to the standard output.
+    # - With 'stdout_file', we direct the counts to 'frequencies_csv'.
+    exec_cmd(
+        f"""
+            "{paths.frequency_profiler}" "{cf_mlir}"
+            --top-level-function="{kernel_name}"
+            --input-args-file="{profiler_inputs}"
+        """,
+        stdout_file=frequencies_csv,
+    )
+
+    return frequencies_csv
