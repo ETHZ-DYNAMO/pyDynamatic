@@ -1,5 +1,24 @@
+from enum import Enum
+from pathlib import Path
+
 from pydynamatic.utils.exec_cmd import exec_cmd
 from pydynamatic.utils.paths import Paths
+
+
+# - We write a value of 'Simulator' after --simulator=
+#   in the hls-verifier command.
+#   e.g. the value of Simulator.VSIM is "vsim",
+#   and we write: --simulator=vsim
+class Simulator(Enum):
+    VSIM = "vsim"
+
+
+# - We write a value of 'TestbenchHdl' after --hdl=
+#   in the hls-verifier command.
+#   e.g. the value of TestbenchHdl.VHDL is "vhdl",
+#   and we write: --hdl=vhdl
+class TestbenchHdl(Enum):
+    VHDL = "vhdl"
 
 
 def setup_sim_dir(paths: Paths):
@@ -85,3 +104,54 @@ def generate_sim_inputs(paths: Paths, kernel_name: str):
     """)
 
     exec_cmd(f'"{io_gen_executable}"')
+
+
+def exec_hls_verifier(
+    paths: Paths,
+    kernel_name: str,
+    handshake_export_mlir: Path,
+    simulator: Simulator,
+    testbench_hdl: TestbenchHdl,
+    timeout: int,
+):
+    """Simulates the circuit in 'paths.sim_hdl_src_dir',
+    and compares the outputs of the circuit with the expected outputs.
+
+    - 'handshake_export_mlir' is the location of the file
+      that 'make_handshake_export' returns.
+    - hls-verifier reads the arguments of the kernel
+      from 'handshake_export_mlir'.
+
+    - 'simulator' is the simulator that runs the simulation.
+    - The executable of 'simulator' must be on PATH.
+
+    - 'testbench_hdl' is the language of the testbench
+      that hls-verifier generates.
+
+    - 'timeout' is the maximum number of clock cycles of the simulation.
+    - With timeout=0, the simulation has no maximum.
+
+    Returns the location of report.txt in 'paths.sim_dir'.
+    """
+
+    report_txt = paths.sim_dir / "report.txt"
+
+    # - 'simulator.value' is the value of 'simulator', e.g. "vsim".
+    # - 'testbench_hdl.value' is the value of 'testbench_hdl', e.g. "vhdl".
+    exec_cmd(
+        f"""
+            "{paths.hls_verifier}"
+            --sim-path="{paths.sim_dir}"
+            --kernel-name="{kernel_name}"
+            --handshake-mlir="{handshake_export_mlir}"
+            --simulator={simulator.value}
+            --hdl={testbench_hdl.value}
+            --timeout={timeout}
+        """,
+        stdout_file=report_txt,
+        stderr_to_stdout_file=True,
+        working_dir=paths.sim_hls_verify_dir,
+    )
+
+    return report_txt
+
