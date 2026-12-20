@@ -521,6 +521,7 @@ def set_banba_arch(
     shared_qs: bool,
     ld_q_depth: int,
     st_q_depth: int,
+    ga_fifo_depth: int,
 ):
     """Sets the Banba architectural configuration of one LSQ
     in 'handshake_mlir',
@@ -537,6 +538,9 @@ def set_banba_arch(
       and each store operation has its own queue.
     - 'ld_q_depth' is the depth of the load queue.
     - 'st_q_depth' is the depth of the store queue.
+    - 'ga_fifo_depth' is the depth of the FIFO of the group allocator,
+      which buffers the group_init handshake.
+    - With 'ga_fifo_depth' 0, the group allocator has no FIFO.
 
     Returns the location of handshake_banba_arch.mlir.
     """
@@ -548,6 +552,7 @@ def set_banba_arch(
     arch = f"sharedQs={str(shared_qs).lower()}"
     arch += f",ldQDepth={ld_q_depth}"
     arch += f",stQDepth={st_q_depth}"
+    arch += f",gaFifoDepth={ga_fifo_depth}"
 
     exec_cmd(f"""
         "{paths.dynamatic_opt}" "{handshake_mlir}"
