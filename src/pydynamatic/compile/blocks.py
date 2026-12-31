@@ -514,7 +514,7 @@ def place_buffers_with_milp(
     return buffered_mlir
 
 
-def banba_arch_pass(
+def get_banba_arch_pass(
     array_name: str,
     shared_qs: bool,
     ld_q_depth: int,
