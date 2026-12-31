@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+from pydynamatic.compile.blocks import get_banba_arch_pass
 from pydynamatic.flows import fpl22_banba_to_sim
 from pydynamatic.utils.paths import Paths
 
@@ -114,10 +115,7 @@ paths = Paths(
     output_dir=output_dir,
 )
 
-report_txt = fpl22_banba_to_sim(
-    paths,
-    args.kernel_name,
-    args.clock_period,
+banba_arch_pass = get_banba_arch_pass(
     args.array_name,
     args.shared_qs,
     args.ld_q_depth,
@@ -127,6 +125,13 @@ report_txt = fpl22_banba_to_sim(
     args.ld_port_data_fifo_depths,
     args.st_port_addr_fifo_depths,
     args.st_port_data_fifo_depths,
+)
+
+report_txt = fpl22_banba_to_sim(
+    paths,
+    args.kernel_name,
+    args.clock_period,
+    [banba_arch_pass],
 )
 
 print(f"The report of the simulation is at {report_txt}")
