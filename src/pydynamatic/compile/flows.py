@@ -134,6 +134,11 @@ def compile_with_milp_buffers_and_banba_lsq(
     shared_qs: bool,
     ld_q_depth: int,
     st_q_depth: int,
+    ga_fifo_depth: int,
+    ld_port_addr_fifo_depths: list[int],
+    ld_port_data_fifo_depths: list[int],
+    st_port_addr_fifo_depths: list[int],
+    st_port_data_fifo_depths: list[int],
     fp_units_generator: blocks.FpUnitsGenerator = (
         blocks.FpUnitsGenerator.FLOPOCO
     ),
@@ -148,13 +153,15 @@ def compile_with_milp_buffers_and_banba_lsq(
     - With MilpSolver.GUROBI, a Gurobi license is required.
     - 'timeout' is the time limit for the solver on each MILP, in seconds.
     - 'timeout' is optional, and is 300 by default.
-    - 'shared_qs', 'ld_q_depth' and 'st_q_depth' are
+    - 'shared_qs', 'ld_q_depth', 'st_q_depth', 'ga_fifo_depth',
+      'ld_port_addr_fifo_depths', 'ld_port_data_fifo_depths',
+      'st_port_addr_fifo_depths' and 'st_port_data_fifo_depths' are
       the Banba architectural configuration of the LSQ,
-      as 'set_banba_arch' describes them.
+      as 'banba_arch_pass' describes them.
 
     Each step writes its own files in 'paths.comp_dir'.
     Returns the location of hw.mlir
-    and the location of handshake_banba_arch.mlir.
+    and the location of handshake_export.mlir.
     """
 
     c_file = blocks.copy_c_source(paths, kernel_name)
@@ -192,15 +199,27 @@ def compile_with_milp_buffers_and_banba_lsq(
     blocks.export_handshake_dot(paths, kernel_name, handshake_export_mlir)
     blocks.export_cfg_dot(paths, kernel_name, cf_transformed_mlir)
 
-    handshake_banba_arch_mlir = blocks.set_banba_arch(
-        paths,
-        handshake_export_mlir,
+    banba_arch_pass = blocks.banba_arch_pass(
         array_name,
         shared_qs,
         ld_q_depth,
         st_q_depth,
+        ga_fifo_depth,
+        ld_port_addr_fifo_depths,
+        ld_port_data_fifo_depths,
+        st_port_addr_fifo_depths,
+        st_port_data_fifo_depths,
+    )
+
+    handshake_banba_arch_mlir = paths.comp_dir / "handshake_banba_arch.mlir"
+
+    blocks.exec_dynamatic_opt(
+        paths,
+        handshake_export_mlir,
+        [banba_arch_pass],
+        handshake_banba_arch_mlir,
     )
 
     hw_mlir = blocks.lower_handshake_to_hw(paths, handshake_banba_arch_mlir)
 
-    return hw_mlir, handshake_banba_arch_mlir
+    return hw_mlir, handshake_export_mlir
