@@ -2,6 +2,7 @@ from pydynamatic.compile.blocks import MilpAlgorithm, MilpSolver
 from pydynamatic.compile.flows import (
     compile_with_milp_buffers,
     compile_with_milp_buffers_and_banba_lsqs,
+    compile_with_milp_buffers_and_lsq_depths,
 )
 from pydynamatic.export_rtl.flows import export_rtl_vhdl
 from pydynamatic.sim.flows import simulate_vhdl_with_vsim
@@ -93,6 +94,39 @@ def fpl22_banba_to_sim(
         MilpSolver.GUROBI,
         clock_period,
         banba_arch_passes,
+    )
+
+    export_rtl_vhdl(paths, hw_mlir)
+
+    return simulate_vhdl_with_vsim(paths, kernel_name, handshake_export_mlir)
+
+
+def fpl22_lsq_depths_to_sim(
+    paths: Paths,
+    kernel_name: str,
+    clock_period: float,
+    lsq_depths_passes: list[str],
+):
+    """Compiles <kernel_name>.c from 'paths.src_dir'
+    with buffers placed by the fpl22 algorithm,
+    and with the queue depths of LSQs set by hand,
+    exports the circuit as VHDL,
+    and simulates the circuit in ModelSim.
+
+    - The MILP solver is Gurobi, so a Gurobi license is required.
+    - 'lsq_depths_passes' holds one pass for each LSQ
+      whose queue depths are set, as 'get_lsq_depths_pass' creates them.
+
+    Returns the location of report.txt in 'paths.sim_dir'.
+    """
+
+    hw_mlir, handshake_export_mlir = compile_with_milp_buffers_and_lsq_depths(
+        paths,
+        kernel_name,
+        MilpAlgorithm.FPL22,
+        MilpSolver.GUROBI,
+        clock_period,
+        lsq_depths_passes,
     )
 
     export_rtl_vhdl(paths, hw_mlir)

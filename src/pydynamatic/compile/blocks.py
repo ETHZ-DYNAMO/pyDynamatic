@@ -583,6 +583,26 @@ def get_banba_arch_pass(
     return f'--handshake-set-banba-arch="array={array_name} arch={arch}"'
 
 
+def get_lsq_depths_pass(array_name: str, ld_q_depth: int, st_q_depth: int):
+    """Creates the dynamatic-opt pass
+    that sets the queue depths of one LSQ.
+
+    - 'array_name' is the name of the array that the LSQ serves.
+    - For an array that is declared inside the kernel,
+      'array_name' must be the name of the RAM operation of the array.
+    - 'ld_q_depth' is the depth of the load queue.
+    - 'st_q_depth' is the depth of the store queue.
+
+    Returns the pass, which 'exec_dynamatic_opt' runs.
+    """
+
+    lsq_depths = f"array={array_name}"
+    lsq_depths += f" load-queue-depth={ld_q_depth}"
+    lsq_depths += f" store-queue-depth={st_q_depth}"
+
+    return f'--handshake-set-lsq-depths="{lsq_depths}"'
+
+
 def exec_dynamatic_opt(
     paths: Paths,
     input_mlir: Path,
