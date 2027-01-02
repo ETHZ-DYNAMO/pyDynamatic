@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from pydynamatic.utils.exec_cmd import exec_cmd
@@ -84,6 +85,10 @@ def write_synthesis_script(paths: Paths, kernel_name: str, period_xdc: Path):
     if any(paths.synth_hdl_dir.glob("*.v")):
         script += f"read_verilog [glob {paths.synth_hdl_dir}/*.v]\n"
 
+    # - With -sv, Vivado reads the files as SystemVerilog.
+    if any(paths.synth_hdl_dir.glob("*.sv")):
+        script += f"read_verilog -sv [glob {paths.synth_hdl_dir}/*.sv]\n"
+
     # - Variables for the Vivado IPs of floating-point operations.
     script += "set vivado_ver [version -short]\n"
     script += "set fpo_ver 7.1\n"
@@ -144,10 +149,76 @@ def exec_vivado(paths: Paths, synthesize_tcl: Path):
 
     # - Vivado writes log files to the working directory,
     #   so Vivado runs in 'paths.synth_dir'.
+    # - With -mode batch, Vivado exits with a non-zero return code
+    #   if a command of the Tcl script fails.
+    #   With -mode tcl, Vivado returns 0 after a failed command.
     exec_cmd(
-        f'vivado -mode tcl -source "{synthesize_tcl}"',
+        f'vivado -mode batch -source "{synthesize_tcl}"',
         stdout_file=report_txt,
         working_dir=paths.synth_dir,
     )
 
     return report_txt
+
+
+def read_utilization(paths: Paths, resource: str):
+    """Reads the used number of 'resource' from utilization_post_pr.rpt
+    in 'paths.synth_dir'.
+
+    - Vivado writes one line for each resource, e.g.
+      "| Slice LUTs    | 1295 |     0 |          0 |    101400 |  1.28 |"
+    - 'resource' is the name at the start of the line, e.g. "Slice LUTs".
+    - The first number of the line is the used number of 'resource'.
+
+    Returns the used number of 'resource'.
+    """
+
+    utilization_rpt = paths.synth_dir / "utilization_post_pr.rpt"
+
+    # - escape makes each character of 'resource' fit only itself.
+    # - With "\s+\|" after 'resource', "Slice" does not fit
+    #   the lines of "Slice LUTs" and of "Slice Registers".
+    # - With "([0-9.]+)", the used number is kept as group 1.
+    match = re.search(
+        rf"\| {re.escape(resource)}\s+\|\s+([0-9.]+)",
+        utilization_rpt.read_text(),
+    )
+
+    if match is None:
+        raise RuntimeError(
+            f"'{utilization_rpt}' does not contain '{resource}'."
+        )
+
+    # - Vivado writes half a block RAM tile as "0.5",
+    #   so the used number is a float.
+    return float(match.group(1))
+
+
+def read_achieved_clock_period(paths: Paths):
+    """Reads the achieved clock period in ns from timing_post_pr.rpt
+    in 'paths.synth_dir'.
+
+    - Vivado writes one line for the slack of the worst path,
+      and one line for the target clock period, e.g.
+      "Slack (VIOLATED) :        -0.535ns  (required time - arrival time)"
+      "  Requirement:            4.000ns  (clk rise@4.000ns - clk rise@0.000ns)"
+    - The achieved clock period is the target clock period minus the slack.
+
+    Returns the achieved clock period.
+    """
+
+    timing_rpt = paths.synth_dir / "timing_post_pr.rpt"
+    timing = timing_rpt.read_text()
+
+    # - With "\(\w+\)", the pattern fits "(VIOLATED)" and "(MET)".
+    # - With "(-?\d+\.\d+)", the slack is kept as group 1.
+    slack = re.search(r"Slack \(\w+\) :\s+(-?\d+\.\d+)ns", timing)
+
+    requirement = re.search(r"Requirement:\s+(\d+\.\d+)ns", timing)
+
+    if slack is None or requirement is None:
+        raise RuntimeError(
+            f"'{timing_rpt}' does not contain the slack and the requirement."
+        )
+
+    return float(requirement.group(1)) - float(slack.group(1))

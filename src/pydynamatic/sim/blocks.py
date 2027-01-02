@@ -1,3 +1,4 @@
+import re
 from enum import Enum
 from pathlib import Path
 
@@ -154,4 +155,29 @@ def exec_hls_verifier(
     )
 
     return report_txt
+
+
+def read_latency(paths: Paths):
+    """Reads the latency of the simulated circuit in cycles
+    from report.txt in 'paths.sim_dir'.
+
+    - The simulation writes one line with the latency, e.g.
+      "Simulation done! Latency = 1066 cycles"
+
+    Returns the latency.
+    """
+
+    report_txt = paths.sim_dir / "report.txt"
+
+    # - search returns the first place in report.txt that fits the pattern.
+    # - With "(\d+)", the number of cycles is kept as group 1.
+    match = re.search(
+        r"Simulation done! Latency = (\d+) cycles",
+        report_txt.read_text(),
+    )
+
+    if match is None:
+        raise RuntimeError(f"'{report_txt}' does not contain the latency.")
+
+    return int(match.group(1))
 
